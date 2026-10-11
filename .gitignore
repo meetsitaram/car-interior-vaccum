@@ -1,0 +1,19 @@
+build/
+__pycache__/
+*.pyc
+cad/sim/station.xml
+cad/fusion/models/*.f3d
+assets/scans/**/*.spz
+assets/scans/**/*.ply
+assets/scans/**/*.usdz
+# Scaniverse export: raw chunks and metadata (the metadata carries the scan's GPS position)
+assets/scans/**/raw/
+assets/scans/**/*.zip
+# rav41 raw mesh: its texture shows the front licence plate (share web/rav41/ or rav41_shareable.spz instead)
+assets/scans/rav41/rav41.glb
+# the plate-free, cropped rav41 splat is shareable
+!assets/scans/rav41/rav41_shareable.spz
+# local launcher config (absolute paths) and base64 copies made for claude.ai artifact pages
+.claude/
+web/preview/
+web/preview_anim/

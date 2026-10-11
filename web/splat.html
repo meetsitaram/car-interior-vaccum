@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAV4 Splat Station</title>
+<style>
+  :root { color-scheme: dark; --panel: rgba(20, 26, 34, 0.9); --line: rgba(160,180,205,0.16); --text: #e4e8ee;
+          --muted: #93a0b0; --accent: #5b9bff; }
+  html, body { margin: 0; height: 100%; background: #0f1318; color: var(--text);
+               font: 13px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #panel { position: fixed; top: 12px; left: 12px; width: 250px; background: var(--panel); border: 1px solid var(--line);
+           border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; }
+  h1 { font-size: 15px; margin: 0; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .lbl { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; }
+  label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button { background: rgba(255,255,255,.05); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+           padding: 6px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); background: rgba(91,155,255,.18); }
+  #status { position: fixed; right: 12px; bottom: 12px; color: var(--muted); background: var(--panel);
+            border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div><h1>RAV4 Gaussian splat + station</h1>
+    <div class="sub">Scaniverse splat car_1 (2.13 M Gaussians, SH 3) · arms in shell-checked poses</div></div>
+  <div class="lbl">Show</div>
+  <label><input id="g-splat" type="checkbox" checked> Splat</label>
+  <label><input id="g-cut" type="checkbox"> Roof cut at 1.30 m (see the interior)</label>
+  <label><input id="g-arm" type="checkbox" checked> Arms and tools</label>
+  <label><input id="g-frame" type="checkbox"> Portal frame</label>
+  <div class="lbl">Views</div>
+  <div class="btns">
+    <button data-v="drone">Drone</button><button data-v="side">Side</button>
+    <button data-v="driver">Driver door</button><button data-v="rear">Rear door R</button>
+    <button data-v="top">Cabin top</button><button data-v="inside">Inside</button>
+  </div>
+</div>
+<div id="status">Loading splat…</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+  "@sparkjsdev/spark": "https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.3.1/dist/spark.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
+
+const status = document.getElementById('status');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1318);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.02, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new SparkRenderer({ renderer }));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404650, 1.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(3, 8, 4); scene.add(sun);
+
+// repo frame (Z up, X nose, Y left) -> three (Y up)
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
+const meta = await (await fetch('splat_meta.json')).json();
+const M = new THREE.Matrix4().fromArray(meta.scan_to_repo.flat()).transpose();   // row-major -> column-major
+
+function loadSplat(url) {
+  const m = new SplatMesh({ url });
+  m.matrixAutoUpdate = false;
+  m.matrix.copy(M);
+  root.add(m);
+  m.initialized.then(() => { status.textContent = 'Splat loaded · drag to orbit, scroll to zoom'; sync(); })
+    .catch((e) => { status.textContent = 'Splat failed to load: ' + e; });
+  return m;
+}
+const splat = loadSplat('car_1_car.spz');
+let cutSplat = null;                                  // roof-cut copy (Gaussians above 1.30 m removed), loaded on demand
+
+const groups = { arm: [], frame: [] };
+new GLTFLoader().load('station.glb', (g) => {
+  root.add(g.scene);
+  g.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    (o.name.startsWith('frame') ? groups.frame : groups.arm).push(o);
+    o.material.side = THREE.DoubleSide;
+    if (o.material.metalness !== undefined) o.material.metalness = 0.15;
+  });
+  sync();
+});
+function sync() {
+  const on = document.getElementById('g-splat').checked, cut = document.getElementById('g-cut').checked;
+  if (cut && !cutSplat) { status.textContent = 'Loading roof-cut splat…'; cutSplat = loadSplat('car_1_car_cut130.spz'); }
+  splat.visible = on && !cut;
+  if (cutSplat) cutSplat.visible = on && cut;
+  groups.arm.forEach((o) => { o.visible = document.getElementById('g-arm').checked; });
+  groups.frame.forEach((o) => { o.visible = document.getElementById('g-frame').checked; });
+}
+document.querySelectorAll('input').forEach((i) => i.addEventListener('change', sync));
+
+const V = (x, y, z) => new THREE.Vector3(x, z, -y);
+const VIEWS = {
+  drone: [V(-4.4, 4.2, 3.6), V(0, 0, 0.7)], side: [V(0, 5.6, 1.5), V(0, 0, 0.8)],
+  driver: [V(0.7, 2.5, 1.5), V(0.1, 0.2, 0.75)], rear: [V(-1.0, -2.5, 1.5), V(-0.7, -0.1, 0.75)],
+  top: [V(-0.35, -0.5, 3.3), V(-0.35, 0, 0.6)], inside: [V(-1.25, 0, 1.15), V(0.8, 0, 0.75)],
+  pdoor: [V(1.0, -2.4, 1.45), V(0.25, -0.38, 0.75)], cushion: [V(0.85, -1.15, 1.2), V(0.27, -0.38, 0.73)],
+  ptop: [V(0.3, -0.75, 2.4), V(0.27, -0.38, 0.72)],
+};
+function view(k) { const [e, t] = VIEWS[k]; camera.position.copy(e); controls.target.copy(t); controls.update(); }
+document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => {
+  if ((b.dataset.v === 'top' || b.dataset.v === 'inside') && !document.getElementById('g-cut').checked) {
+    document.getElementById('g-cut').checked = true; sync();         // interior views need the roof off
+  }
+  view(b.dataset.v);
+}));
+view(location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'drone');
+
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

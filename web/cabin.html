@@ -1,0 +1,219 @@
+<title>RAV4 Cabin Station</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Single dark world on purpose: a 3D scan reads best on a dark, slightly blue-steel ground. */
+  :root {
+    color-scheme: dark;
+    --ground: #0f1318;
+    --panel: rgba(22, 28, 36, 0.92);
+    --line: rgba(160, 180, 205, 0.16);
+    --text: #e4e8ee;
+    --muted: #93a0b0;
+    --accent: #5b9bff;
+    --left: #34d27a;
+    --right: #f2a03a;
+    --steel: #2c5a96;
+    --body: "Barlow", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  html, body { height: 100%; }
+  body { background: var(--ground); color: var(--text); font: 14px/1.45 var(--body); overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #c { display: block; width: 100%; height: 100%; touch-action: none; }
+  #panel {
+    position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 16px; width: 264px;
+    max-height: calc(100% - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; display: grid; gap: 12px; backdrop-filter: blur(8px);
+  }
+  header { display: grid; gap: 2px; }
+  h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .spec { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .spec div { display: grid; gap: 1px; }
+  .spec b { font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
+  .spec span { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .sec { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .lbl { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.09em; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font: 11px var(--mono); }
+  #cutv { color: var(--text); }
+  label.t { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button {
+    background: rgba(255, 255, 255, 0.05); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 7px 6px; font: 500 13px var(--body); cursor: pointer;
+  }
+  button:hover, button[aria-pressed="true"] { background: rgba(91, 155, 255, 0.2); border-color: var(--accent); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .arms { display: grid; gap: 4px; font-size: 12.5px; }
+  .arms div { display: flex; justify-content: space-between; gap: 8px; }
+  .arms b { font: 500 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+  #toggle { display: none; }
+  #status {
+    position: fixed; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); color: var(--muted);
+    font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px;
+  }
+  @media (max-width: 640px) {
+    #panel { width: auto; right: 16px; }
+    #toggle { display: block; justify-self: start; }
+    #panel.min .fold { display: none; }
+    #status { left: 16px; right: auto; }
+  }
+</style>
+
+<div id="stage"><canvas id="c" aria-label="3D view of the scanned RAV4 cabin with the cleaning station"></canvas></div>
+
+<aside id="panel">
+  <header>
+    <h1>RAV4 cabin, cleaning station</h1>
+    <div class="sub">Scaniverse scan car_1 with two YAM arms in collision-checked working poses</div>
+  </header>
+  <button id="toggle" type="button" aria-expanded="true">Hide controls</button>
+  <div class="spec fold">
+    <div><b>4.60 m</b><span>length</span></div>
+    <div><b>1.82 m</b><span>width</span></div>
+    <div><b>1.70 m</b><span>roof</span></div>
+  </div>
+  <div class="sec fold">
+    <div class="lbl">Roof cut height</div>
+    <input id="cut" type="range" min="0.6" max="2.0" step="0.01" value="1.30" aria-label="Roof cut height">
+    <div class="scale"><span>0.60</span><span id="cutv">1.30 m</span><span>off</span></div>
+  </div>
+  <div class="sec fold">
+    <div class="lbl">Show</div>
+    <label class="t"><input id="g-cabin" type="checkbox" data-g="scan_cabin" checked> Cabin</label>
+    <label class="t"><input id="g-ext" type="checkbox" data-g="scan_exterior"> Exterior and doors</label>
+    <label class="t"><input id="g-arm" type="checkbox" data-g="arm" checked><span class="sw" style="background:#d7d7dc"></span> Arms</label>
+    <label class="t"><input id="g-tool" type="checkbox" data-g="tool" checked><span class="sw" style="background:#3c6ee6"></span> Tools</label>
+    <label class="t"><input id="g-frame" type="checkbox" data-g="frame"><span class="sw" style="background:var(--steel)"></span> Portal frame</label>
+  </div>
+  <div class="sec fold">
+    <div class="lbl">Views</div>
+    <div class="btns">
+      <button type="button" data-v="top" aria-pressed="true">Cabin top</button>
+      <button type="button" data-v="inside">Inside</button>
+      <button type="button" data-v="driver">Driver door</button>
+      <button type="button" data-v="rear">Rear door R</button>
+      <button type="button" data-v="drone">Drone</button>
+      <button type="button" data-v="side">Side</button>
+    </div>
+  </div>
+  <div class="sec fold">
+    <div class="lbl">Safety shell (min 30 mm)</div>
+    <div class="arms">
+      <div><span>Left arm, front seat brush</span><b>31 mm</b></div>
+      <div><span>Right arm, rear bench brush</span><b>42 mm</b></div>
+    </div>
+  </div>
+</aside>
+<div id="status">Loading scan…</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const status = document.getElementById('status');
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1318);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 100);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f48, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(3, 7, 4); scene.add(sun);
+scene.add(new THREE.GridHelper(14, 28, 0x34404e, 0x222a34));
+
+// repo frame is Z-up (X nose, Y left); three.js is Y-up
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
+const cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.30);
+const groups = {};
+
+function applyVisibility() {
+  document.querySelectorAll('[data-g]').forEach((cb) => (groups[cb.dataset.g] || []).forEach((o) => { o.visible = cb.checked; }));
+}
+
+// the scene ships as base64 text (artifacts serve .txt, not .glb): fetch, decode, parse
+fetch('scene_lite.txt').then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).then((b64) => {
+  const bin = atob(b64.trim());
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  new GLTFLoader().parse(buf.buffer, '', onLoad, onError);
+}).catch(onError);
+function onError() { status.textContent = 'The scene file could not be loaded. Reload the page to try again.'; }
+function onLoad(gltf) {
+  root.add(gltf.scene);
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const n = o.name;
+    const key = n.startsWith('scan_cabin') ? 'scan_cabin' : n.startsWith('scan_exterior') ? 'scan_exterior'
+      : n.startsWith('arm') ? 'arm' : n.startsWith('tool') ? 'tool' : n.startsWith('frame') ? 'frame' : 'other';
+    (groups[key] ||= []).push(o);
+    if (key.startsWith('scan')) {
+      // the photo texture already carries the real lighting: unlit, both sides, clipped by the roof cut
+      const src = Array.isArray(o.material) ? o.material[0] : o.material;
+      const map = src.map || null;
+      if (map) map.colorSpace = THREE.SRGBColorSpace;
+      o.material = new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0x8a8f99, side: THREE.DoubleSide,
+                                                 clippingPlanes: [cut] });
+    } else {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => { m.side = THREE.DoubleSide; if (m.metalness !== undefined) m.metalness = 0.1; });
+    }
+  });
+  applyVisibility();
+  status.textContent = 'Drag to orbit · scroll or pinch to zoom · right-drag to pan';
+  view('top');
+}
+
+document.querySelectorAll('[data-g]').forEach((cb) => cb.addEventListener('change', applyVisibility));
+const cutEl = document.getElementById('cut');
+cutEl.addEventListener('input', () => {
+  const v = parseFloat(cutEl.value);
+  cut.constant = v >= 1.99 ? 100 : v;
+  document.getElementById('cutv').textContent = v >= 1.99 ? 'off' : v.toFixed(2) + ' m';
+});
+
+const V = (x, y, z) => new THREE.Vector3(x, z, -y);       // repo (x nose, y left, z up) -> three
+const VIEWS = {
+  top:    [V(-0.35, -0.9, 5.2), V(-0.35, 0.0, 0.5)],
+  inside: [V(-1.25, 0.0, 1.15), V(0.8, 0.0, 0.75)],
+  driver: [V(0.6, 2.6, 1.7), V(0.1, 0.2, 0.7)],
+  rear:   [V(-1.0, -2.6, 1.7), V(-0.7, -0.1, 0.7)],
+  drone:  [V(-5.0, 5.0, 4.5), V(0, 0, 0.8)],
+  side:   [V(0, 6.5, 1.6), V(0, 0, 0.9)],
+};
+function view(k) {
+  const [eye, tgt] = VIEWS[k];
+  camera.position.copy(eye); controls.target.copy(tgt); controls.update();
+  document.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === k)));
+}
+document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => view(b.dataset.v)));
+
+const panel = document.getElementById('panel');
+const toggle = document.getElementById('toggle');
+toggle.addEventListener('click', () => {
+  const min = panel.classList.toggle('min');
+  toggle.textContent = min ? 'Show controls' : 'Hide controls';
+  toggle.setAttribute('aria-expanded', String(!min));
+});
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>

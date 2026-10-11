@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabin Viewer</title>
+<style>
+  :root { --bg: #11151b; --panel: rgba(20, 25, 33, 0.88); --text: #e6e9ee; --muted: #9aa4b2; --accent: #4f8cff; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+               font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #c { display: block; width: 100vw; height: 100vh; }
+  #panel { position: absolute; top: 12px; left: 12px; width: 250px; background: var(--panel); border-radius: 10px;
+           padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
+  h1 { font-size: 14px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .sec { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); }
+  .lbl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  label.t { display: flex; align-items: center; gap: 8px; margin: 3px 0; cursor: pointer; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button { background: rgba(255,255,255,.07); color: var(--text); border: 1px solid rgba(255,255,255,.12);
+           border-radius: 6px; padding: 6px 4px; font: inherit; cursor: pointer; }
+  button:hover { background: rgba(79,140,255,.25); border-color: var(--accent); }
+  #status { position: absolute; bottom: 12px; left: 12px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 600px) { #panel { width: calc(100vw - 56px); left: 16px; top: 16px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>RAV4 cabin + cleaning station</h1>
+  <div class="sub">Scan car_1 · YAM arms in shell-checked poses (≥ 30 mm)</div>
+  <div class="lbl">Roof cut height</div>
+  <input id="cut" type="range" min="0.6" max="2.0" step="0.01" value="1.30">
+  <div class="row"><span>0.6 m</span><span id="cutv">1.30 m</span><span>off</span></div>
+  <div class="sec">
+    <div class="lbl">Show</div>
+    <label class="t"><input type="checkbox" data-g="scan_cabin" checked> Cabin (scan)</label>
+    <label class="t"><input type="checkbox" data-g="scan_exterior"> Exterior & doors (scan)</label>
+    <label class="t"><input type="checkbox" data-g="arm" checked><span class="sw" style="background:#d7d7dc"></span> Arms</label>
+    <label class="t"><input type="checkbox" data-g="tool" checked><span class="sw" style="background:#3c6ee6"></span> Tools</label>
+    <label class="t"><input type="checkbox" data-g="frame" checked><span class="sw" style="background:#24508c"></span> Portal frame</label>
+    <label class="t" id="pathsRow" style="display:none"><input type="checkbox" data-g="paths" checked>
+      <span class="sw" style="background:#28dc5a"></span>Tool paths</label>
+  </div>
+  <div class="sec">
+    <div class="lbl">Views</div>
+    <div class="btns">
+      <button data-v="top">Cabin top</button>
+      <button data-v="driver">Driver door</button>
+      <button data-v="rear">Rear door R</button>
+      <button data-v="inside">Inside</button>
+      <button data-v="drone">Drone</button>
+      <button data-v="side">Side</button>
+    </div>
+  </div>
+</div>
+<div id="status">Loading scene…</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x11151b);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 100);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f48, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(3, 7, 4); scene.add(sun);
+const grid = new THREE.GridHelper(14, 28, 0x39414d, 0x262c35); scene.add(grid);
+
+// repo frame is Z-up (X nose, Y left); three is Y-up: rotate the model root
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
+const cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.30);   // keeps y_three < constant
+const groups = {};
+
+new GLTFLoader().load('scene.glb', (gltf) => {
+  root.add(gltf.scene);
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const n = o.name;
+    const key = n.startsWith('scan_cabin') ? 'scan_cabin' : n.startsWith('scan_exterior') ? 'scan_exterior'
+      : n.startsWith('arm') ? 'arm' : n.startsWith('tool') ? 'tool' : n.startsWith('frame') ? 'frame'
+      : n.startsWith('paths') ? 'paths' : 'other';
+    (groups[key] ||= []).push(o);
+    if (key.startsWith('scan')) {
+      // photogrammetry texture already carries the real lighting: draw it unlit, both sides, clipped by the roof cut
+      const src = Array.isArray(o.material) ? o.material[0] : o.material;
+      const map = src.map || src.emissiveMap || null;
+      if (map) map.colorSpace = THREE.SRGBColorSpace;
+      o.material = new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0x8a8f99, side: THREE.DoubleSide,
+                                                 clippingPlanes: [cut] });
+    } else {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => { m.side = THREE.DoubleSide; if (m.metalness !== undefined) m.metalness = 0.1; });
+    }
+  });
+  if (groups.paths) document.getElementById('pathsRow').style.display = 'flex';
+  document.querySelectorAll('[data-g]').forEach((cb) => (groups[cb.dataset.g] || []).forEach((o) => { o.visible = cb.checked; }));
+  document.getElementById('status').textContent = 'Drag to orbit · scroll to zoom · right-drag to pan';
+  view('top');
+}, undefined, (e) => { document.getElementById('status').textContent = 'Failed to load scene.glb: ' + e; });
+
+document.querySelectorAll('[data-g]').forEach((cb) => cb.addEventListener('change', () => {
+  (groups[cb.dataset.g] || []).forEach((o) => { o.visible = cb.checked; });
+}));
+const cutEl = document.getElementById('cut');
+cutEl.addEventListener('input', () => {
+  const v = parseFloat(cutEl.value);
+  cut.constant = v >= 1.99 ? 100 : v;
+  document.getElementById('cutv').textContent = v >= 1.99 ? 'off' : v.toFixed(2) + ' m';
+});
+
+// views in repo coordinates (x nose, y left, z up) -> three (x, z, -y)
+const V = (x, y, z) => new THREE.Vector3(x, z, -y);
+const VIEWS = {
+  top:    [V(-0.35, -0.9, 5.2), V(-0.35, 0.0, 0.5)],
+  driver: [V(0.6, 2.6, 1.7), V(0.1, 0.2, 0.7)],
+  rear:   [V(-1.0, -2.6, 1.7), V(-0.7, -0.1, 0.7)],
+  inside: [V(-1.25, 0.0, 1.15), V(0.8, 0.0, 0.75)],
+  drone:  [V(-5.0, 5.0, 4.5), V(0, 0, 0.8)],
+  side:   [V(0, 6.5, 1.6), V(0, 0, 0.9)],
+};
+function view(k) {
+  const [eye, tgt] = VIEWS[k];
+  camera.position.copy(eye); controls.target.copy(tgt); controls.update();
+}
+document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => view(b.dataset.v)));
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

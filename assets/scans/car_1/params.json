@@ -1,0 +1,21 @@
+{
+ "yaw_deg": 69.0,
+ "ground_zup": -1.161,
+ "centre_t": 2.3554982848823243,
+ "centre_w": 2.033,
+ "length": 4.602682678638751,
+ "width": 1.82,
+ "ground": 0.0,
+ "fitted": "manual: entropy yaw search + side-wall peaks, verified on build/shots/scan_yaw.png",
+ "height": 1.696043478012085,
+ "parts": [
+  {
+   "mesh": "car_1_mesh_1.obj",
+   "faces": 34923
+  },
+  {
+   "mesh": "car_1_mesh_5.obj",
+   "faces": 14795
+  }
+ ]
+}
