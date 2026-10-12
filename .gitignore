@@ -13,6 +13,8 @@ assets/scans/**/*.zip
 assets/scans/rav41/rav41.glb
 # the plate-free, cropped rav41 splat is shareable
 !assets/scans/rav41/rav41_shareable.spz
+# plate-free mesh geometry (no texture), cropped, repo frame: the collision cloud builds from it + the shareable splat
+!assets/scans/rav41/rav41_geometry.ply
 # local launcher config (absolute paths) and base64 copies made for claude.ai artifact pages
 .claude/
 web/preview/

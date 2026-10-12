@@ -153,6 +153,7 @@ def picture(mesh):
     ax.view_init(32, -62)
     ax.set_title('Heat map, passenger side of the cabin (roof cut at 1.45 m): red no-touch, orange buffer, yellow reachable target, grey exterior')
     f = os.path.join(REPO, 'build', 'shots', 'clean_heatmap.png')
+    os.makedirs(os.path.dirname(f), exist_ok=True)
     plt.savefig(f, dpi=70)
     print('saved', f)
 

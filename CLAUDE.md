@@ -50,7 +50,10 @@ def run(context):
     levelled). The same script crops to the car + concrete slab, **paints out the front licence plate**, writes
     `rav41_shareable.spz` (full SH, committed) and the web parts `web/rav41/rav41_*.spz`.
   - Raw `rav41.spz` / `rav41.glb` / `rav41.zip` show the plate (and the zip holds GPS): gitignored, never share.
-  - Collision cloud: `python cad/sim/rav41_cloud.py` (splat centres + mesh samples) -> `build/scan_rav41_pts_v2.npy`;
+    Nothing downstream needs them; only re-cropping (`cad/rav41_web.py`) does.
+  - Collision cloud: `python cad/sim/rav41_cloud.py` (splat centres + mesh samples) -> `build/scan_rav41_pts_v2.npy`,
+    from the repo files alone (`rav41_shareable.spz` + `rav41_geometry.ply`; `--raw` uses the raw exports if present);
+    `clean.scene` builds it automatically on a fresh clone;
     station pose against it: `python cad/sim/rav41_station.py` -> `web/rav41/station_rav41.glb`.
 - **car_1** (first capture; mesh from the user, splat from HF `tinkerbuggy/Car`): `assets/scans/car_1/`,
   `python cad/scan.py car_1` -> `aligned/`. The cushion proof of concept (`cad/sim/cushion_final.py`) runs on it.

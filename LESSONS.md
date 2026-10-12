@@ -61,6 +61,10 @@ issue | cause | do instead.
 | The idle arm showed as collapsed on the floor | the exporter left the unused side at zero joints | park the other side explicitly in every exported frame |
 | Paint and nozzle hidden by a 25 mm cell grid: corners of hopped cells unpainted | one 30 mm disc does not cover a 25 mm square's corners | 20 mm cells: one footprint disc covers a whole cell |
 
+| A fresh clone painted 3.6 % of the cushion (the main repo 88 %) | lifting the pipe off the last backrest cell had no IK solution from that posture, so every cushion cell's move failed at the same place; the main run had only been lucky | when the straight lift fails, plan out from the (checked) current pose; fall back through the folded posture; keep the last cell across patches. Fresh clone: 93.8 % / 89.5 %, 13 cells skipped |
+| On a fresh clone the cabin and the seat surfaces each waited on the other (endless loop) | the cabin's centre line came from the surfaces, which clip to the cabin | the cabin finds the cushions by ray casting directly |
+| A fresh clone could not build the collision cloud | it read the raw splat and the textured mesh, which are not in the repo | build from rav41_shareable.spz + rav41_geometry.ply (plate-free geometry); same cloud within 2 mm; clean.scene builds it automatically |
+
 ## Renders (Isaac Sim)
 
 | Issue | Cause | Do instead |

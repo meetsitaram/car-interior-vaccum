@@ -32,8 +32,11 @@ def capture_points(scan=None, cfg=CONFIG):
     if os.path.exists(out):
         return np.load(out)
     src = os.path.join(REPO, 'build', 'scan_%s_pts_v2.npy' % scan)        # cad/sim/rav41_cloud.py (scanshell cache)
-    if not os.path.exists(src):
-        raise SystemExit('no capture cloud %s: run cad/sim/rav41_cloud.py first' % src)
+    if not os.path.exists(src):                                            # fresh clone: build it from the repo files
+        import subprocess
+        import sys
+        os.makedirs(os.path.dirname(src), exist_ok=True)
+        subprocess.run([sys.executable, os.path.join(REPO, 'cad', 'sim', '%s_cloud.py' % scan)], check=True)
     import open3d as o3d
     P = np.load(src)
     pc = o3d.geometry.PointCloud(o3d.utility.Vector3dVector(P))

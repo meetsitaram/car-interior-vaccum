@@ -190,6 +190,7 @@ def picture(out, cfg=CONFIG):
     fig.suptitle('Carrier spots and the cells each serves (%s side): %d / %d cells' % (out['side'], out['covered'],
                                                                                        out['n_cells']))
     f = os.path.join(REPO, 'build', 'shots', 'clean_placements_%s.png' % out['side'])
+    os.makedirs(os.path.dirname(f), exist_ok=True)
     plt.tight_layout()
     plt.savefig(f, dpi=65)
     print('saved', f)

@@ -101,6 +101,7 @@ def picture(data):
     fig.suptitle('Cells (%d mm): ' % round(data['cell'] * 1000) + ', '.join('%s %d' % kv for kv in sorted(counts.items())))
     plt.tight_layout()
     f = os.path.join(REPO, 'build', 'shots', 'clean_cells.png')
+    os.makedirs(os.path.dirname(f), exist_ok=True)
     plt.savefig(f, dpi=65)
     print('saved', f)
 

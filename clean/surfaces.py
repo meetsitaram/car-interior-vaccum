@@ -271,6 +271,7 @@ def picture(patches, scan=None, cfg=CONFIG):
     fig.suptitle('Seat surfaces: blue = cushion bottom, orange = backrest, red = crevice band (excluded)')
     plt.tight_layout()
     f = os.path.join(REPO, 'build', 'shots', 'clean_surfaces.png')
+    os.makedirs(os.path.dirname(f), exist_ok=True)
     plt.savefig(f, dpi=65)
     print('saved', f)
 

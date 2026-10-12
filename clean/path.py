@@ -154,7 +154,8 @@ def plan(side='R', cfg=CONFIG, log=print):
     sp = cfg['speeds']
     frames, cleaning, cell_of, marks = [], [], [], []
     stats = dict(clean_moves=0, lifts=0, rrt=0, continued=0, skipped_cells=0, dropped_spots=0)
-    skipped, trail, done_q = [], [], {}                          # trail: checked carrier-level moves since park (for the exit)
+    skipped, trail, done_q = [], [], {}
+    last_cell = None                                 # the cell the pipe rests on between patches                          # trail: checked carrier-level moves since park (for the exit)
 
     def add(qs, speed, clean=False, cid=-1):
         f = densify(qs, speed)
@@ -191,14 +192,24 @@ def plan(side='R', cfg=CONFIG, log=print):
         space for the move). Returns the joint path or None."""
         for h in (LIFT, 0.07):
             ua = lifted(a, ca, h) if ca is not None else a
+            if ua is None:
+                ua = a                    # no straight lift from this posture: plan out from the (checked) pose itself
             ub = lifted(b, cb, h)
-            if ua is None or ub is None:
+            if ub is None:
                 continue
             if not (chk.segment_ok(a, ua) and chk.segment_ok(ub, b)):
                 continue
             mid = plan_seg(ua, ub, rob.manip, iters=5000)
             if mid is not None:
                 return [a] + mid + [b]
+            # fallback: through the folded posture (clear by construction at every carrier spot), so one failed
+            # search cannot strand the rest of a patch
+            rest = rob.rest_q(a[rob.carrier])
+            m1 = plan_seg(ua, rest, rob.manip, iters=3000)
+            m2 = plan_seg(rest, ub, rob.manip, iters=3000) if m1 is not None else None
+            if m2 is not None:
+                stats['via_rest'] = stats.get('via_rest', 0) + 1
+                return [a] + m1 + m2[1:] + [b]
         return None
 
     # ---- entry
@@ -257,13 +268,13 @@ def plan(side='R', cfg=CONFIG, log=print):
             add(p1, sp['approach'])
             add(p2, sp['transit'])
             trail.append(p2)
-            q_cur = q_rest
+            q_cur, last_cell = q_rest, None
         cells = [byid[i] for i in spot['cells']]
         for patch in sorted({c['patch'] for c in cells}):
             order = boustrophedon([c for c in cells if c['patch'] == patch])
             qs = pick_solutions(order, spot['ik'], rob.manip)
             marks.append((len(frames), 'clean %s (%d cells)' % (patch.replace('_', ' '), len(order))))
-            at, at_cell = q_cur, None                # where the arm is now (None: not on a cell yet)
+            at, at_cell = q_cur, last_cell           # where the arm is (on the previous patch's last cell, or folded)
             for k, cb in enumerate(order):
                 b = qs[k]
                 if at_cell is not None and cb['id'] in at_cell['nbr']:
@@ -324,7 +335,7 @@ def plan(side='R', cfg=CONFIG, log=print):
                     stats['skipped_cells'] -= 1
                     stats['repaired'] = stats.get('repaired', 0) + 1
                     break
-            q_cur = at
+            q_cur, last_cell = at, at_cell
             log('spot %d %s: %d cells, %s (%.0f s)' % (si + 1, patch, len(order), stats, time.time() - t0))
     # ---- exit: fold, then retrace the checked carrier moves in reverse
     fold = rob.rest_q(q_cur[rob.carrier])

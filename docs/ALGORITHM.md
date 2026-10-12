@@ -141,10 +141,12 @@ stateDiagram-v2
 
 | Tool | Cells | Backrest painted | Cushion painted | Sim time | Closest link / pipe mouth |
 |---|---|---|---|---|---|
-| `vac_pipe`: 25.4 mm pipe, 150 mm, 30 mm footprint | 845 @ 20 mm | 87.4 % | 88.1 % | 707 s | 10.7 / 2.1 mm |
+| `vac_pipe`: 25.4 mm pipe, 150 mm, 30 mm footprint | 849 @ 20 mm | 93.8 % | 89.5 % | 695 s | 10.1 / 2.1 mm |
 | `vac_wide`: 60 mm mouth, 100 mm pipe | 220 @ 40 mm | 93.0 % | 64.6 % | 274 s | 10.3 / 2.0 mm |
 
-The arm-to-frame check (`clean/frame_check.py`) finds nothing within 68 mm over the whole run.
+Reproduced from a fresh clone (repo files only, no raw scans): 13 of 849 cells skipped. The arm-to-frame check
+(`clean/frame_check.py`) finds nothing within 68 mm over the whole run. The video and the web page show an earlier
+run of the same pipeline (87.4 % / 88.1 %), before the lift-off fix in the path planner.
 
 ## 6. The station
 

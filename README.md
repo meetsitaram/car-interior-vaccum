@@ -33,13 +33,34 @@ flowchart LR
 3. **Coverage path:** back-and-forth rows over a cell grid sized from the nozzle footprint, with collision-checked
    lifts and RRT moves where a direct sweep is blocked.
 
-Front passenger seat with the 1-inch pipe: **87 % of the backrest and 88 % of the cushion painted**, closest link
-10.7 mm. With the 60 mm nozzle the run takes 274 s instead of 707 s. Details and diagrams:
+Front passenger seat with the 1-inch pipe: **94 % of the backrest and 90 % of the cushion painted**, closest link
+10.1 mm. With the 60 mm nozzle the run takes 274 s instead of 707 s. Details and diagrams:
 [docs/ALGORITHM.md](docs/ALGORITHM.md).
 
+## Getting started
+
+The repo is standalone: the scan data the pipeline needs is included (no raw scans, no downloads).
+
 ```bash
-python -m clean.run --tool vac_pipe --side R
+pip install -r requirements.txt
+python -m clean.run --tool vac_pipe --side R --from scene
 ```
+
+That builds everything from the repo's files into `build/clean/` (about 15 minutes on a desktop CPU): the collision
+cloud, traversable space, seat surfaces, cells, reach map, carrier spots, IK, the cleaning path, paint and the web
+export in `web/clean/`. Use `--tool vac_wide` for the wide nozzle, `--side L` for the driver seat.
+
+| Data in the repo | Used for |
+|---|---|
+| `assets/scans/rav41/rav41_shareable.spz` | the car as a Gaussian splat: cropped to the car and its slab, licence plate painted out, full quality |
+| `assets/scans/rav41/rav41_geometry.ply` | the scan mesh, geometry only (no texture), cropped, in the station frame |
+| `assets/scans/rav41/params.json` | the scan-to-station alignment |
+| `assets/yam/` | the I2RT YAM model (MIT) |
+| `web/rav41/`, `web/clean/` | splat parts and exports for the browser viewers |
+
+Isaac Sim (optional, NVIDIA R580 driver): `python cad/spz_to_nurec.py rav41 --src rav41_shareable.spz --no-crop`
+builds the car USDZ; `python -m clean.render_prep` and `isaac/render_cine.py` render the video (see
+[CLAUDE.md](CLAUDE.md)).
 
 ## Docs
 

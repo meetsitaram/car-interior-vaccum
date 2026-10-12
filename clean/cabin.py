@@ -28,11 +28,11 @@ def measure(scan=None, cfg=CONFIG):
     """Centre line = midpoint of the two front cushions (seats sit symmetric about the car's centre); walls =
     centre +- the interior half-widths. With the doors open there is no wall in the capture to measure."""
     from clean import surfaces
-    pats = surfaces.load(scan, cfg)
+    sp = scene.load(scan, cfg)                       # cushions by ray casting directly (surfaces needs the cabin)
     yc = []
-    for k in ('passenger_bottom', 'driver_bottom'):
-        P, _, _ = pats[k].points()
-        yc.append(float(np.median(P[:, 1])))
+    for seat in ('passenger', 'driver'):
+        H, _ = surfaces.ray_part(sp, surfaces.SEATS[seat], 'bottom')
+        yc.append(float(np.median(H[:, 1])))
     centre = (yc[0] + yc[1]) / 2
     cab = dict(x=X_RANGE, z=Z_RANGE, centre=centre, cushion_y=yc,
                bands=[dict(z=z, left=centre + h, right=centre - h, centre=centre, half=h) for z, h in HALF])
