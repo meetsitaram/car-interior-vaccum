@@ -44,3 +44,31 @@ issue | cause | do instead.
 | After the 580.88 clean install and reboot the GPU still ran 610.88 | both driver packages stayed in the Windows driver store and Windows binds the newest | Device Manager > Update driver > Let me pick > the 32.0.15.8088 entry; device installation settings = No so Windows Update does not swap it back |
 | After that reboot every MuJoCo import failed: "An Application Control policy has blocked this file" | Smart App Control switched from evaluation to enforce and blocks unsigned .pyd/.dll files | the user turned Smart App Control off (Windows Security > App & browser control); check `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` VerifiedAndReputablePolicyState (0 off, 1 on, 2 evaluation) |
 | Isaac Sim crashed at launch on 610.88 | R580 only | on 580.88 it starts in 20 s; `isaac/render_splat.py` renders the NuRec splat headless |
+
+## Cleaning planner (clean/)
+
+| Issue | Cause | Do instead |
+|---|---|---|
+| Point-normal segmentation of the seats gave fragments (0.01-0.12 m^2) | splat points on fabric are noisy and sparse, so PCA normals scatter | ray-cast the traversable space (closed, unknown = blocked) per seat part; normals from the distance-field gradient; keep the depth-consistent largest region (drops the console armrest 13 cm above the cushion) |
+| A flood fill from outside would let the arm pass the windshield | glass is invisible to the scan | roof lid: inside the hull of the upper body, block above each column's top when that top is above the beltline; never lid the door-gap columns |
+| Seat interiors and under-seat space counted as free | the scan never saw them; the flood fill leaks through open undersides | visibility rays from where the phone could have been; inside the car footprint only seen space is free |
+| IK from the reach map's own seed drifted 32 cm away | orientation rows were d(axis)/dq but the error was a rotation vector | error = wanted axis - current axis when the rows are d(axis)/dq |
+| IK stopped 2-3 cm short of every cell | clustered spheres on the pipe (up to 20 mm, past the mouth) touched the seat first | exact spheres along the pipe axis, the lowest touching the mouth plane |
+| Seat patches spilled onto the open door; the heat map coloured the hood, engine bay and car underside as interior | no explicit cabin: "inside" was the roof-lid footprint | cabin model (clean/cabin.py): centre line from the two cushions, interior half-widths, phase-1 x/z box; patches and heat map use it |
+| Vertical streaks and blobby walls in the heat map | marching cubes draws the sides of the roof lid and the boundaries of never-seen space as surfaces | drop faces whose blocked side is lid or unknown with no scanned point at the face |
+| A heavy WebGL page in the app's browser pane lagged the whole PC (and leftover tail -f watches added up) | the pane renders on the integrated GPU; 18 Monitor shells stayed alive | publish and view on the phone / Chrome; kill own watch shells after runs; prefer one background command with a single notice |
+| 159 cells skipped although each cell's own lift / set-down was fine | the hop between lifted poses started from the previous cell in row order, often another row and IK branch, and the RRT gave up | repair pass: retry each skipped cell from a cleaned neighbour (hop there, walk across) - recovered 100 |
+| The idle arm showed as collapsed on the floor | the exporter left the unused side at zero joints | park the other side explicitly in every exported frame |
+| Paint and nozzle hidden by a 25 mm cell grid: corners of hopped cells unpainted | one 30 mm disc does not cover a 25 mm square's corners | 20 mm cells: one footprint disc covers a whole cell |
+
+## Renders (Isaac Sim)
+
+| Issue | Cause | Do instead |
+|---|---|---|
+| Cinematic frames slowed from 0.1 s to 3+ s each as the render went on | `rep.modify.pose` per frame adds Replicator graph nodes | a plain USD camera prim, its transform set each frame |
+| Camera "fluttered" while tracking the arm along the rail | it followed the YAM base, which rocks with every yaw / slide move | follow only the carriage's x; compute the whole camera path first and smooth it over time |
+| The boom reach-in was missed | the entry is about 1.5 s of sim time and happened during a camera move | slow motion (0.4x, marked) on a held wide shot for the column drop and boom reach |
+| Green paint showed in patches on the seats | the overlay sat inside the splat's fuzzy fabric layer | lift the overlay 12 mm along its normals; a face shows once 2 of its 3 corners are cleaned |
+| Paint appeared on the wrong areas | paint vertices merged in GLB node order, first-clean data in sorted patch order | merge patches in sorted order in render_prep |
+| A preview came out all black | the renderer failed to start that run (no error) | check frames for darkness after every render before encoding |
+| Long renders found bad after 45 min | no preview | 540p / 2-subframe full-length preview first, contact sheets of frames during the render |

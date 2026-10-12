@@ -75,6 +75,9 @@ the dash, pedal box), the lower windshield, and the headliner edges. Some failur
 - **Rendering:** browser (Spark) and Isaac Sim 5.1 NuRec both work. Interior detail is limited by the capture:
   views over the dash are clean; close views of the seats and door openings stay soft.
 
+- **Cleaning planner (clean/):** robot-agnostic pipeline from scan to collision-checked cleaning run; passenger
+  seat 87 % backrest / 88 % cushion painted with the 1-inch pipe; see [docs/ALGORITHM.md](docs/ALGORITHM.md).
+
 ## Next
 
 The cleaning algorithm, step by step: [docs/CLEANING_PLAN.md](docs/CLEANING_PLAN.md). Phase 1 covers the front

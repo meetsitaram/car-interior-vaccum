@@ -67,7 +67,16 @@ def run(context):
 - Plan: [docs/CLEANING_PLAN.md](docs/CLEANING_PLAN.md) (stages, robot interface, milestones M0-M11). New code goes in
   `clean/`; keep it robot-agnostic (robots are configs: carrier joints + manipulator joints + tool frame).
 - Every FK/IK state is checked against the traversable space (Stage 2 of the plan); unknown space is blocked.
+- Tool presets in `clean/config.py` `TOOLS` (`vac_pipe`: 1-inch pipe 150 mm, 30 mm footprint; `vac_wide`: 100 mm pipe,
+  60 mm mouth). Pick with `CLEAN_TOOL=<name>`; results carry the tool in their names (`build/clean/*_rav41_<tool>*`).
+  Whole pipeline: `python -m clean.run --tool vac_wide --side R` (`--from placement` to skip the scan stages).
 - Sim motion runs at 2x the original speeds (user, 2026-10-11): no real car at risk.
+- As-built description with diagrams: [docs/ALGORITHM.md](docs/ALGORITHM.md). Arm-vs-frame check:
+  `CLEAN_TOOL=vac_pipe python -m clean.frame_check`.
+- Videos: `CLEAN_TOOL=vac_pipe python -m clean.paint R`, `python -m clean.render_prep` (NuRec splat, posed meshes in
+  the render look, lifted paint), then `isaac/render_cine.py` (cinematic) or `isaac/render_clean.py` (two fixed
+  cameras). Preview first: `--width 960 --height 540 --subframes 2` (about 4 min), check frames, then 1080p.
+  The README video lives in `docs/media/`.
 
 ## Working agreements
 

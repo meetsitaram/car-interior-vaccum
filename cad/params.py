@@ -43,6 +43,8 @@ ARM = dict(
     boom=90,                          # boom section (two-stage telescope 90 / 70)
     boom_min=350, boom_max=2200,      # yaw axis to YAM base: the boom slides through the yaw head (like the
     boom_len=2300,                    # column through its carriage) and carries the YAM from outside the doors
+    boom_stages=6,                    # telescopic boom: nested stages, each extends an equal share of the travel
+    boom_stage_len=450,               # mm per stage; retracted, the stages pack within ~0.05 m behind the yaw axis
                                       # through the opening to the seat
     yaw_range=(-75, 75),              # boom yaw about Z, 0 = straight into the car
     column_len=1550,                  # Z column (mast) from its foot upwards: one stage sliding through the
@@ -86,6 +88,8 @@ TOOLS = {
     'vac_brush': dict(label='vacuum, upholstery brush', colour='grey plastic'),
     'mop_wet': dict(label='wet towel mop pad', colour='mop blue'),
     'wipe_dry': dict(label='dry microfibre wipe pad', colour='wipe yellow'),
+    'vac_pipe': dict(label='vacuum, 1-inch suction pipe (25.4 mm, 150 mm long)', colour='black plastic'),
+    'vac_wide': dict(label='vacuum, 1-inch pipe 100 mm long with a 60 mm flared mouth', colour='black plastic'),
 }
 TOOL_ORDER = ['vac_crevice', 'vac_brush', 'mop_wet', 'wipe_dry']
 QC_D, QC_T = 63, 22                   # quick-change disc on the YAM flange (tool half + robot half)

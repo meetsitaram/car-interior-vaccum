@@ -1,0 +1,134 @@
+{
+  "name": "station_yam",
+  "about": "Today's station: boom-and-slides carrier on a rail, I2RT YAM manipulator, 1-inch vacuum pipe. One side per Robot instance; {s} is the side (R = passenger, L = driver).",
+  "backend": "mujoco_station",
+  "tool": "vac_wide",
+  "tool_frame": "tip_{s}",
+  "tool_axis": [
+    0,
+    0,
+    1
+  ],
+  "carrier_joints": [
+    "x_{s}",
+    "z_{s}",
+    "yaw_{s}",
+    "boom_{s}",
+    "drop_{s}",
+    "shift_{s}",
+    "tilt_{s}"
+  ],
+  "manip_joints": [
+    "{s}_joint1",
+    "{s}_joint2",
+    "{s}_joint3",
+    "{s}_joint4",
+    "{s}_joint5",
+    "{s}_joint6"
+  ],
+  "manip_base_body": "{s}_base",
+  "posture_limits": {
+    "{s}_joint2": [
+      0.0,
+      1.75
+    ],
+    "{s}_joint3": [
+      0.25,
+      2.6
+    ]
+  },
+  "posture_note": "I2RT poses the YAM with the upper arm leaning back from the base and the elbow bent; joint2 near its far limit folds the arm over the top (seen as 'reversed').",
+  "rest": {
+    "{s}_joint1": 2.35,
+    "{s}_joint2": 0.02,
+    "{s}_joint3": 0.01,
+    "{s}_joint4": -0.04,
+    "{s}_joint5": -0.18,
+    "{s}_joint6": 0.0
+  },
+  "tip_length": 0.01,
+  "sphere_cluster": 0.03,
+  "carrier_sphere_cluster": 0.06,
+  "park": {
+    "R": {
+      "x_{s}": "lo+0.55",
+      "z_{s}": "hi",
+      "boom_{s}": "lo",
+      "yaw_{s}": 0.0,
+      "drop_{s}": "lo",
+      "shift_{s}": 0.0,
+      "tilt_{s}": 0.0
+    },
+    "L": {
+      "x_{s}": "hi-0.55",
+      "z_{s}": "hi",
+      "boom_{s}": "lo",
+      "yaw_{s}": 0.0,
+      "drop_{s}": "lo",
+      "shift_{s}": 0.0,
+      "tilt_{s}": 0.0
+    }
+  },
+  "entry_sequence": [
+    {
+      "label": "swing the boom along the car",
+      "set": {
+        "yaw_{s}": "lo"
+      }
+    },
+    {
+      "label": "drive along the rail to the door",
+      "goal": [
+        "x_{s}"
+      ]
+    },
+    {
+      "label": "turn into the gap between the doors",
+      "goal": [
+        "yaw_{s}"
+      ],
+      "search": "yaw_{s}"
+    },
+    {
+      "label": "lower the column",
+      "goal": [
+        "z_{s}"
+      ]
+    },
+    {
+      "label": "curve in: yaw with boom, drop, shift, tilt",
+      "goal": [
+        "yaw_{s}",
+        "boom_{s}",
+        "drop_{s}",
+        "shift_{s}",
+        "tilt_{s}"
+      ]
+    }
+  ],
+  "entry_note": "Carrier-specific entry as ordered joint-group moves; the planner runs them generically (each segment collision-checked, RRT over the carrier joints if blocked). Exit = the reverse. A step with 'search' may use another value of that joint (nearest to the goal first) when its move or the next one is blocked; later steps keep it until the final 'in place'.",
+  "park_note": "Parked 0.55 m in from the rail end: the carriage clears the corner post and its knee brace.",
+  "mimic": {
+    "boomstage1_{s}": {
+      "of": "boom_{s}",
+      "k": 0.2,
+      "from": "lo"
+    },
+    "boomstage2_{s}": {
+      "of": "boom_{s}",
+      "k": 0.4,
+      "from": "lo"
+    },
+    "boomstage3_{s}": {
+      "of": "boom_{s}",
+      "k": 0.6,
+      "from": "lo"
+    },
+    "boomstage4_{s}": {
+      "of": "boom_{s}",
+      "k": 0.8,
+      "from": "lo"
+    }
+  },
+  "mimic_note": "Telescopic boom stages: value = (boom - boom_lo) * k. Set by Robot.set; the planner does not control them."
+}

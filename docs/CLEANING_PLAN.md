@@ -8,6 +8,7 @@ and backs, passenger seat first, then the driver seat.
 The planner must not depend on today's robot (a boom-and-slides carrier holding an I2RT YAM). Both parts will be
 swapped: the YAM for another 6-DOF arm, the carrier for a stronger 3-4 DOF arm that carries the manipulator.
 Background: [RESEARCH.md](RESEARCH.md) (methods), [LESSONS.md](../LESSONS.md) (what went wrong so far).
+What was actually built, with diagrams: [ALGORITHM.md](ALGORITHM.md).
 
 ## 1. Principles
 
@@ -121,7 +122,8 @@ volume and the zone shells.
 
 Choose the fewest carrier spots that together cover every reachable cell.
 
-1. **Manipulator reach map**, computed offline once per manipulator: sample tool poses in the manipulator's base
+1. **Manipulator reach map**, computed offline once per manipulator, in the style of RM4D (ICRA 2025), so one
+   map answers both forward and inverse-reach queries: sample tool poses in the manipulator's base
    frame, run batch IK, and keep a voxel map of reachable poses with a quality score (manipulability, distance to
    joint limits, posture prior). This is the only manipulator-specific table, and it is rebuilt automatically
    when the manipulator changes.
@@ -130,7 +132,8 @@ Choose the fewest carrier spots that together cover every reachable cell.
    swing/drive/turn/lower/curve-in sequence from `cushion_final.py`.
 3. **Score each candidate:** cells whose tool pose, expressed in that base frame, lands in a good voxel of the
    reach map, then a real IK check plus a zone check of the whole robot on those cells.
-4. **Weighted set cover:** the fewest spots covering the most cells; ties go to more clearance and less carrier
+4. **Weighted set cover**, greedy first, branch-and-bound later (Malhan & Gupta), with spots scored on clearance
+   and manipulability, not reach alone: the fewest spots covering the most cells; ties go to more clearance and less carrier
    travel. Score the carrier's door-gap clearance here too, for the request that the boom stay mid-way between
    the front and rear doors.
 
@@ -151,6 +154,8 @@ cells are coloured by spot, and grey where no spot reaches them.
 
 ### Stage 7: Path (coverage order and transitions)
 
+- **Before ordering:** check that each patch can be swept continuously from its spot (McGovern & Xiao, T-ASE
+  2024); split the patches that can't.
 - **Within a spot:** a boustrophedon over the surface grid, rows along the longer side of the patch. The row
   order is fixed by the grid; the choice of IK solution per cell is a dynamic program, IKLink-style, that
   minimises joint travel and avoids reconfiguring mid-row.
@@ -170,7 +175,8 @@ cells are coloured by spot, and grey where no spot reaches them.
 - **Spray-paint effect:** each seat surface gets a fine overlay mesh (about 5 mm vertices). While cleaning, every
   vertex within the nozzle footprint (30 mm across) and within 10 mm of the nozzle mouth is painted. That replaces
   the old thin green lines with a band as wide as the nozzle.
-  - Colour shows dwell: light for one pass, saturated for two or more.
+  - Each vertex accumulates a **dose** (time under the nozzle), not just a visited flag. Colour shows the dose:
+    light for one pass, saturated for two or more, and a re-pass loop can target low-dose spots.
   - Cells still unpainted at the end are outlined red.
 - **Final frame:** both seats fully painted, plus a report:
   - coverage % per surface and seat;
@@ -261,7 +267,13 @@ review.
 M1-M3 need no robot, so they can start right away. Today's door-centred pose search (`rav41_station.py`) feeds
 M5 as the seed for the carrier spots.
 
-## 7. Decisions to confirm
+## 7. Later phases (not in phase 1)
+
+- Headliner (interior roof), dash, door cards, console, floor and footwells: skipped for now (user, 2026-10-11).
+  Each becomes a new patch type in stage 3; stages 4-8 stay unchanged.
+- Rear bench and its back; crevices with a crevice nozzle.
+
+## 8. Decisions to confirm
 
 - **Contact mode:** hover 5 mm above the fabric (pure position control; the default here), or light contact
   with a spring-loaded nozzle? Contact cleans better but needs force control and a compliant tip.
@@ -272,7 +284,7 @@ M5 as the seed for the carrier spots.
 - **Arm split:** the passenger seat by the right arm and the driver seat by the left arm (the default), or let
   placement choose per cell?
 
-## 8. Risks
+## 9. Risks
 
 - **Scan accuracy:** car_1 and rav41 differ by several cm. Plans need a scan of the actual car before cleaning,
   and the 30 mm buffer may need to grow where the scan is sparse, such as the seat backs seen only through doors.
@@ -281,3 +293,41 @@ M5 as the seed for the carrier spots.
   (3-4 DOF arm) forward.
 - **Splat floaters** count as obstacles. A filter (opacity, size, cluster) must not delete real thin parts such
   as seat-belt webbing.
+
+## Status (2026-10-11)
+
+Passenger seat, run with `python -m clean.scene | cabin | surfaces | cells | reachmap | placement R | path R | paint R | heatmap R`:
+
+| Milestone | State |
+|---|---|
+| M0-M4 | done: traversable space, cabin model, seat patches (inside the cabin, backrest bounded by the cushion width), 25 mm cells, 1-inch pipe, robot config |
+| M5/M6 placement + IK | 20 mm cells (845 on the passenger seat); 757 reachable from 2 spots + 2 carrier-nudge spots, every carrier spot >= 30 mm from the car |
+| M7 path | entry, spots, exit; 437 continuation sweeps + 44 surface walks vs 134 lifts; a repair pass retries skipped cells from cleaned neighbours (100 recovered, 54 left); every frame checked: links >= 10.7 mm, pipe mouth >= 2.1 mm; 707 s of sim motion; arm-to-frame >= 68 mm |
+| M8 paint + views | painted: backrest 87.4 %, cushion 88.1 % (hover 4-22 mm counts); page https://claude.ai/artifact/3mcTbvQUHhjLehS1Pk3Tpn (heat painted on the splat, cleaned Gaussians get their real colour back) |
+
+Tool comparison (passenger seat, same station; `clean/config.py` TOOLS, `python -m clean.run --tool <name>`):
+
+| Tool | Cells | Reachable | Skipped | Backrest painted | Cushion painted | Sim time |
+|---|---|---|---|---|---|---|
+| vac_pipe (25.4 mm, 150 mm, 30 mm footprint) | 845 @ 20 mm | 757 | 54 | 87.4 % | 88.1 % | 707 s |
+| vac_wide (60 mm mouth, 100 mm, 60 mm footprint) | 220 @ 40 mm | 189 | 39 | 93.0 % | 64.6 % | 274 s |
+
+The wide nozzle halves the time and suits the flat backrest; on the curved cushion a 60 mm mouth within 15 deg
+fits less often and each missed cell leaves a 40 mm gap. Next: more tilt or a 30-35 mm cell for vac_wide, or the
+wide nozzle on the backrest and the pipe on the cushion (a tool change per patch).
+Pages: pipe https://claude.ai/artifact/3mcTbvQUHhjLehS1Pk3Tpn, wide https://claude.ai/artifact/AsAFR19RBbUQKjpNNV7Tbj.
+
+Station changes this round: telescopic boom (6 nested stages on mimic joints, nothing behind the column), no
+cross beams, corner posts with low outboard braces, 1-inch pipe drawn to its rim. Render look: orange boom with
+black stripes, YAM black / white like the I2RT arm. Video: [docs/media/seat_cleaning_cinematic.mp4](media/seat_cleaning_cinematic.mp4).
+
+Cabin for phase 1 (`clean/cabin.py`): car centre line from the two cushions (y = +0.057), interior half-widths
+0.76 / 0.73 / 0.64 m at z 0.40 / 1.05 / 1.60; x from the rear opening (-1.6) to the windshield base (1.0); z from the
+cushions' underside (0.5) to the headliner (1.5). Heat map: only cabin surfaces are coloured; open doors and the
+roof outside are a see-through shell; lid and never-seen walls are dropped; the headliner is a hidden layer.
+
+Next:
+- Cushion to 95 %: the missing cushion area is mostly its front edge and the door-side bolster; try a second
+  carrier spot dedicated to the front edge, Level-3 carrier nudges, and more IK seeds for the skipped cells.
+- Driver seat (L) and both arms together (M9); embodiment swap test (M10); Isaac playback (M11).
+- Viewer: do not test heavy pages in the app's browser pane (it lags the PC).

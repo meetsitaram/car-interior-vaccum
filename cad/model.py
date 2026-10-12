@@ -209,9 +209,28 @@ def frame(m):
         # cable carrier tray on the outboard side of the beam
         m.add(g + '/rails', 'cable tray ' + side, 'black plastic',
               [box_span(-px, 0, sy * (py + 70), sy * (py + 200), bz + 20, bz + 40)])
-    for sx in (1, -1):
-        m.add(g + '/beams', 'cross beam ' + ('F' if sx > 0 else 'R'), 'steel blue',
-              [box_span(sx * px - tb / 2, sx * px + tb / 2, -py - tb / 2, py + tb / 2, bz, bz + tb)])
+    # no cross beams (they crossed the camera views): each side is a self-supporting track on its corner posts
+    # (optional intermediate posts via FRAME['mid_post_x']; off by default: the boom tail sweeps outboard). Intermediate posts
+    # stand outboard of the rail (clear of the carriage) and hold the beam with a bracket; every post gets an
+    # outboard diagonal strut to a ground plate for lateral stiffness.
+    off, out = F.get('mid_post_offset', 300), F.get('strut_out', 450)
+    for sy in (1, -1):
+        side = 'L' if sy > 0 else 'R'
+        for x in F.get('mid_post_x', ()):
+            yp = sy * (py + off)
+            nm = 'mid post %s %+d' % (side, x)
+            m.add(g + '/posts', nm, 'steel blue',
+                  [box_span(x - tb / 2, x + tb / 2, yp - tb / 2, yp + tb / 2, 0, bz + tb)])
+            m.add(g + '/posts', nm + ' base plate', 'galvanized', [box_span(x - 150, x + 150, yp - 150, yp + 150, 0, 15)])
+            m.add(g + '/posts', nm + ' beam bracket', 'steel blue',
+                  [box_span(x - 60, x + 60, min(sy * py, yp), max(sy * py, yp), bz, bz + tb)])
+        for x in [-px, px] + list(F.get('mid_post_x', ())):
+            yp = sy * (py + (0 if abs(x) == px else off))
+            yf = yp + sy * out
+            # low brace, below the boom's lowest height (the boom tail sweeps outboard at 0.6-2.0 m)
+            m.add(g + '/posts', 'strut %s %+d' % (side, x), 'steel blue', [cyl((x, yp, F.get('strut_top', 400)), (x, yf, 40), 35)])
+            m.add(g + '/posts', 'strut %s %+d foot' % (side, x), 'galvanized',
+                  [box_span(x - 120, x + 120, yf - 120, yf + 120, 0, 15)])
 
 
 # ================================================================ big arms, YAMs, tools

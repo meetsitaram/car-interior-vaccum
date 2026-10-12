@@ -1,0 +1,29 @@
+{
+ "side": "R",
+ "scan": "rav41",
+ "coverage": {
+  "passenger_back": 0.8738594525372179,
+  "passenger_bottom": 0.8813232458092272
+ },
+ "coverage_total": 0.8777332922697875,
+ "frames": 21197,
+ "seconds": 706.6,
+ "min_link_mm": 10.7,
+ "min_tip_mm": 2.1,
+ "stats": {
+  "clean_moves": 425,
+  "lifts": 134,
+  "rrt": 23,
+  "continued": 437,
+  "skipped_cells": 54,
+  "dropped_spots": 0,
+  "walked": 44,
+  "repaired": 100
+ },
+ "vertices": {
+  "passenger_back": 6247,
+  "passenger_bottom": 6741
+ },
+ "footprint_mm": 30.0,
+ "cell_mm": 20.0
+}

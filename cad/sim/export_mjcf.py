@@ -26,10 +26,12 @@ OUT = os.path.join(HERE, 'station.xml')
 mm = 0.001
 
 # working point of each tool along the flange z axis (mm), and its contact patch half size
-TOOL_TIP = {'vac_crevice': 200, 'vac_brush': 95, 'mop_wet': 80, 'wipe_dry': 80}
+TOOL_TIP = {'vac_crevice': 200, 'vac_brush': 95, 'mop_wet': 80, 'wipe_dry': 80, 'vac_pipe': 150, 'vac_wide': 100}
 # working end shown on the tool (radius, half height) in m: nozzle lip, brush head, pads
 TOOL_END = {'vac_crevice': (0.012, 0.02), 'vac_brush': (0.055, 0.015), 'mop_wet': (0.075, 0.012),
-            'wipe_dry': (0.065, 0.012)}
+            'wipe_dry': (0.065, 0.012), 'vac_pipe': (0.0127, 0.005), 'vac_wide': (0.030, 0.008)}
+# tool shaft radius (m): the 1-inch vacuum pipe is 25.4 mm across; the older tools sit on a 48 mm shaft
+TOOL_R = {'vac_crevice': 0.024, 'vac_brush': 0.024, 'mop_wet': 0.024, 'wipe_dry': 0.024, 'vac_pipe': 0.0127, 'vac_wide': 0.0127}
 
 RGBA = {'car paint': (0.6, 0.1, 0.1, 1), 'glass': (0.6, 0.8, 0.9, 0.3), 'seat': (0.35, 0.35, 0.38, 1),
         'carpet': (0.17, 0.17, 0.18, 1), 'mat': (0.08, 0.08, 0.08, 1), 'dash': (0.16, 0.16, 0.16, 1),
@@ -148,13 +150,24 @@ def build(poses=None):
         arm_geom(yb, type=mujoco.mjtGeom.mjGEOM_CYLINDER, pos=[0, 0, -0.055], size=[0.085, 0.055, 0])
         bz = (K.boom_axis_z(dict(z=0)) - 0) * mm               # boom axis relative to the mast foot
         bs = A['boom'] * mm / 2
-        # yaw head: the boom bearing housing on the yaw axis; the boom (one long stage) slides through it
+        # yaw head: the boom bearing housing on the yaw axis; the telescopic boom's outer stage starts here
         arm_geom(yb, type=mujoco.mjtGeom.mjGEOM_BOX, pos=[0, 0, bz], size=[bs + 0.02, 0.18, bs + 0.02])
         sb = yb.add_body(name='boom_%s' % side)
         sb.add_joint(name='boom_%s' % side, type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, -s, 0],
                      range=[A['boom_min'] * mm, A['boom_max'] * mm])
-        bl = A['boom_len'] * mm                                # from the tip back through the yaw head
-        arm_geom(sb, type=mujoco.mjtGeom.mjGEOM_BOX, pos=[0, s * (bl / 2 - 0.05), bz], size=[bs - 0.01, bl / 2, bs - 0.01])
+        # telescopic boom: N nested stages of length Ls. Stage k's front end sits at qmin + (q - qmin) k / (N - 1):
+        # stage 0 is fixed on the yaw head, stage N-1 is the tip (this body), stages 1..N-2 ride mimic slide joints
+        # 'boomstage<k>_<side>' (set by the planner's robot backend from the boom joint). Nothing sticks out behind.
+        N, Ls = A.get('boom_stages', 6), A.get('boom_stage_len', 450) * mm
+        qmin = A['boom_min'] * mm
+        half = lambda k: bs + 0.008 * (N - 1 - k)                 # outer stages slightly larger
+        arm_geom(sb, type=mujoco.mjtGeom.mjGEOM_BOX, pos=[0, s * (Ls / 2 - 0.05), bz], size=[half(N - 1), Ls / 2, half(N - 1)])
+        arm_geom(yb, type=mujoco.mjtGeom.mjGEOM_BOX, pos=[0, -s * qmin + s * (Ls / 2 - 0.05), bz], size=[half(0), Ls / 2, half(0)])
+        for k in range(1, N - 1):
+            st_b = yb.add_body(name='boomstage%d_%s' % (k, side), pos=[0, -s * qmin, 0])
+            st_b.add_joint(name='boomstage%d_%s' % (k, side), type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, -s, 0],
+                           range=[0, (A['boom_max'] - A['boom_min']) * mm])
+            arm_geom(st_b, type=mujoco.mjtGeom.mjGEOM_BOX, pos=[0, s * (Ls / 2 - 0.05), bz], size=[half(k), Ls / 2, half(k)])
         mount_z = bz - bs
         arm_geom(sb, type=mujoco.mjtGeom.mjGEOM_BOX, pos=[0, 0, mount_z - K.MOUNT_PLATE / 2 * mm],
                  size=[0.07, 0.09, K.MOUNT_PLATE / 2 * mm])
@@ -213,12 +226,14 @@ def build(poses=None):
         tl = TOOL_TIP[tool] * mm
         # tool shaft: part of the safety shell, stops reach.TOOL_FREE short of the tip (reach.Arm.set_tool resizes
         # it per tool); the working end (nozzle lip, pad) is visual only and may touch the surface being cleaned
-        half = max(0.005, (tl - 0.06) / 2)
+        free = 0.010 if tool.startswith('vac_') else 0.06  # a vacuum pipe's body runs to its mouth
+        half = max(0.005, (tl - free) / 2)
         g = grip.add_geom(name='shaft_%s' % side, type=mujoco.mjtGeom.mjGEOM_CAPSULE, pos=[0, 0, half],
-                          size=[0.024, half, 0], rgba=[0.2, 0.4, 0.9, 1])
+                          size=[TOOL_R[tool], half, 0], rgba=[0.2, 0.4, 0.9, 1])
         g.contype, g.conaffinity, g.group = 2, 1, 1
-        g = grip.add_geom(name='pad_%s' % side, type=mujoco.mjtGeom.mjGEOM_CYLINDER, pos=[0, 0, tl - 0.02],
-                          size=[0.05, 0.02, 0], rgba=[0.9, 0.7, 0.2, 1])
+        er, eh = TOOL_END[tool]                          # working end of this tool (pipe mouth rim, brush head, pad)
+        g = grip.add_geom(name='pad_%s' % side, type=mujoco.mjtGeom.mjGEOM_CYLINDER, pos=[0, 0, tl - eh],
+                          size=[er, eh, 0], rgba=[0.9, 0.7, 0.2, 1])
         g.contype, g.conaffinity, g.group = 0, 0, 3
         grip.add_site(name='tip_%s' % side, pos=[0, 0, tl], size=[0.012, 0, 0], rgba=[1, 0.2, 0.2, 1])
     for gm in spec.geoms:

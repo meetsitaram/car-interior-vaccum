@@ -31,7 +31,8 @@ POS_TOL = 0.015          # m
 AXIS_TOL = math.radians(35)
 # how far the tool axis may tilt from the surface normal: a crevice nozzle works at a slant, pads must lie flat
 TOOL_TOL = {'vac_crevice': math.radians(60), 'vac_brush': math.radians(35), 'mop_wet': math.radians(25),
-            'wipe_dry': math.radians(25)}
+            'wipe_dry': math.radians(25), 'vac_pipe': math.radians(15),
+            'vac_wide': math.radians(15)}
 CLEAR = 0.030            # m: safety shell, arm parts to car surface, never less
 PUSH = 0.020             # m: contacts start pushing at CLEAR + PUSH
 APPROACH = 0.100         # m: the approach pose stands this far back along the normal
@@ -93,8 +94,9 @@ class Arm:
         m, tl = self.m, EX.TOOL_TIP[tool] / 1000
         self.tol = TOOL_TOL[tool]
         m.site_pos[self.site] = [0, 0, tl]
-        half = max(0.005, (tl - TOOL_FREE) / 2)
+        half = max(0.005, (tl - (0.010 if tool.startswith('vac_') else TOOL_FREE)) / 2)   # pipe body runs to its rim
         m.geom_pos[self.shaft] = [0, 0, half]
+        m.geom_size[self.shaft][0] = EX.TOOL_R[tool]
         m.geom_size[self.shaft][1] = half
         m.geom_rbound[self.shaft] = half + m.geom_size[self.shaft][0]
         r, h = EX.TOOL_END[tool]                          # working end: visual only, may touch the surface
